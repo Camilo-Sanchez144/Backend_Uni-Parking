@@ -24,9 +24,13 @@ export type ChangeUserRoleData = {
  * Cambia el rol de un usuario en Firebase (claim `rolId`, como scripts/setRol.ts) y en la
  * base de datos, y los deja iguales aunque Firebase falle.
  *
- * Nadie asigna un rol igual o superior al suyo, ni cambia a alguien de su mismo rango o de
- * uno superior: un administrador solo mueve usuarios entre userEstandar y vigilante. El
- * superadmin puede todo.
+ * Solo el superadmin tiene el permiso `user:change-role` (ADR-026) y puede asignar 0
+ * (pendiente), 1, 2 y 3. Nadie asigna el rol 4 ni cambia a quien lo tiene: existe un solo
+ * superadmin y lo crea el backend al arrancar (`shared/config/superadmin.ts`). Esto también
+ * vale para la consola (`setRol.ts`).
+ *
+ * Si algún día otro rol recibe el permiso, la regla de rango sigue: nadie asigna un rol igual
+ * o superior al suyo, ni cambia a alguien de su mismo rango o de uno superior.
  *
  * El rol nuevo llega al token cuando este se renueva: al volver a iniciar sesión o, como
  * mucho, en una hora (el cliente puede forzarlo con `getIdToken(true)`).
@@ -37,10 +41,23 @@ export class ChangeUserRoleUseCase {
     private readonly roleRepository: IRoleRepository,
   ) {}
 
+  /**
+   * @throws ChangeUserRoleError 404 si el usuario no existe o está dado de baja; 400 si el rol
+   * no existe; 403 si se intenta asignar el rol superadmin, cambiar al superadmin o salirse
+   * del rango de quien pide el cambio.
+   */
   async execute({ userId, roleId, requesterRoleId }: ChangeUserRoleData): Promise<User> {
+    if (roleId === ROLE_IDS.SUPERADMIN) {
+      throw new ChangeUserRoleError("El rol superadmin no se asigna: solo existe uno y lo crea el sistema", 403);
+    }
+
     const user = await this.userRepository.getUserById(userId);
     if (!user) {
       throw new ChangeUserRoleError("No se encontró el usuario o está dado de baja", 404);
+    }
+
+    if (user.roleId === ROLE_IDS.SUPERADMIN) {
+      throw new ChangeUserRoleError("No se puede cambiar el rol del superadmin", 403);
     }
 
     const role = await this.roleRepository.getRoleWithPermissions(roleId);
@@ -66,6 +83,6 @@ export class ChangeUserRoleUseCase {
       throw error;
     }
 
-    return new User(user.id, user.name, user.email, roleId, user.vehicles, user.status_user);
+    return new User(user.id, user.name, user.email, roleId, user.vehicles, user.status_user, user.createdAt);
   }
 }

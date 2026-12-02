@@ -11,6 +11,10 @@ import { GetAllUsersUnactiveUseCase } from "../../application/use-cases/GetAllUs
 import { ChangeUserRoleError, ChangeUserRoleUseCase } from "../../application/use-cases/ChangeUserRoleUseCase";
 import { validateChangeRole } from "../validations/ChangeRole.validation";
 import { DecodedIdToken } from "firebase-admin/auth";
+import { ROLE_IDS } from "../../../Role/domain/entities/Role";
+
+/** Roles válidos para filtrar `GET /users?roleId=`. */
+const KNOWN_ROLE_IDS: readonly number[] = Object.values(ROLE_IDS);
 
 export class UserController{
     constructor(
@@ -26,7 +30,8 @@ export class UserController{
     /**
      * POST /users — registra a quien inició sesión con su cuenta institucional. Si ya estaba
      * registrado no le cambia el rol: solo copia a Firebase el que tiene en la base de datos.
-     * Los usuarios nuevos empiezan como userEstandar (AddUserUseCase).
+     * Los usuarios nuevos empiezan «pendientes» (rol 0) hasta que el superadmin les asigne
+     * uno (AddUserUseCase, ADR-026).
      */
     createUser = async (req: Request, res: Response) => {
         let decoded: Awaited<ReturnType<typeof verifyFirebaseToken>>;
@@ -63,7 +68,7 @@ export class UserController{
             }
 
             const roleId = Number(user.roleId);
-            if (!Number.isSafeInteger(roleId) || roleId < 1) {
+            if (!Number.isSafeInteger(roleId) || roleId < ROLE_IDS.PENDIENTE) {
                 throw new Error("El usuario tiene un rol inválido en PostgreSQL");
             }
 
@@ -113,9 +118,24 @@ export class UserController{
             }
         }
     }
+    /**
+     * GET /users — usuarios activos, del más reciente al más antiguo. Con `?roleId=0` trae
+     * solo las cuentas en revisión (panel del superadmin, ADR-026). 400 si el rol no existe.
+     */
     findAll = async (req:Request, res:Response) => {
+        const rawRoleId = req.query.roleId;
+        let roleId: number | undefined;
+
+        if (rawRoleId !== undefined) {
+            roleId = Number(rawRoleId);
+            if (typeof rawRoleId !== "string" || !Number.isInteger(roleId) || !KNOWN_ROLE_IDS.includes(roleId)) {
+                res.status(400).json({ error: `roleId debe ser uno de: ${KNOWN_ROLE_IDS.join(", ")}` });
+                return;
+            }
+        }
+
         try{
-            const users = await this.getAllUsers.execute();
+            const users = await this.getAllUsers.execute(roleId);
             res.status(200).json(users);
         } catch (error) {
             if (error instanceof Error) {

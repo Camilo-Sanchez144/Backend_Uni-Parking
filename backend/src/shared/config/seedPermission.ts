@@ -14,7 +14,7 @@ import { ROLE_IDS } from "../../modules/Role/domain/entities/Role";
  * Cada ruta protegida tiene su permiso y lo exige con `authorize(validatePermission, "<permiso>")`.
  * Dos rutas son públicas a propósito, y por eso no tienen permiso:
  * - POST /visitors: el visitante llena el formulario sin tener cuenta.
- * - POST /users: quien se registra todavía no tiene rol (ahí mismo se le asigna userEstandar);
+ * - POST /users: quien se registra todavía no tiene rol (ahí mismo queda «pendiente», ADR-026);
  *   la ruta sí exige un token válido de Firebase.
  */
 
@@ -79,13 +79,20 @@ export const PERMISSIONS: PermissionSeed[] = [
 
 /** Roles con sus ids fijos: Firebase guarda el id en el claim `rolId`. */
 export const ROLES: RoleSeed[] = [
+  { id_role: ROLE_IDS.PENDIENTE, name_role: "pendiente", description_role: "Cuenta nueva en revisión: sin permisos hasta que el superadmin le asigne un rol" },
   { id_role: ROLE_IDS.USER_ESTANDAR, name_role: "userEstandar", description_role: "Estudiante, docente o administrativo con vehículos registrados" },
   { id_role: ROLE_IDS.VIGILANTE, name_role: "vigilante", description_role: "Personal de seguridad: registra ingresos y salidas en portería" },
-  { id_role: ROLE_IDS.ADMINISTRADOR, name_role: "administrador", description_role: "Administra vehículos, usuarios, zonas e incidencias; asigna los roles userEstandar y vigilante" },
-  { id_role: ROLE_IDS.SUPERADMIN, name_role: "superadmin", description_role: "Acceso total, incluido asignar cualquier rol" },
+  { id_role: ROLE_IDS.ADMINISTRADOR, name_role: "administrador", description_role: "Administra vehículos, usuarios, zonas e incidencias" },
+  { id_role: ROLE_IDS.SUPERADMIN, name_role: "superadmin", description_role: "Único: revisa las cuentas nuevas y asigna los roles" },
 ];
 
 const ALL_PERMISSIONS = PERMISSIONS.map((item) => item.name_permission);
+
+/**
+ * Permisos que solo tiene el superadmin. Cambiar roles es su tarea: la
+ * administración aprueba vehículos, pero no decide el rol de nadie (ADR-026).
+ */
+const SUPERADMIN_ONLY = ["user:change-role"];
 
 /**
  * Qué puede hacer cada rol (tabla RolePermission).
@@ -97,6 +104,8 @@ const ALL_PERMISSIONS = PERMISSIONS.map((item) => item.name_permission);
  * sí, porque solo devuelve un conteo, sin identificar a nadie.
  */
 export const ROLE_PERMISSIONS: Record<number, readonly string[]> = {
+  // Cuenta en revisión: ningún permiso. authorize le responde 403 PENDING_APPROVAL (ADR-026).
+  [ROLE_IDS.PENDIENTE]: [],
   [ROLE_IDS.USER_ESTANDAR]: [
     "parking-zone:read",
     "parking-zone:read-by-type",
@@ -126,8 +135,8 @@ export const ROLE_PERMISSIONS: Record<number, readonly string[]> = {
     "incident:read-one",
     "incident:create",
   ],
-  // Con user:change-role, el administrador solo puede asignar userEstandar y vigilante (ChangeUserRoleUseCase).
-  [ROLE_IDS.ADMINISTRADOR]: ALL_PERMISSIONS,
+  // Todo menos cambiar roles, que es solo del superadmin (ADR-026).
+  [ROLE_IDS.ADMINISTRADOR]: ALL_PERMISSIONS.filter((name) => !SUPERADMIN_ONLY.includes(name)),
   [ROLE_IDS.SUPERADMIN]: ALL_PERMISSIONS,
 };
 

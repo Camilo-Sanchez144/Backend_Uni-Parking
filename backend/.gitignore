@@ -3,3 +3,5 @@
 .env
 
 
+# Guías locales de trabajo: no se suben al repositorio
+/guia-actualizacion-ramas.md

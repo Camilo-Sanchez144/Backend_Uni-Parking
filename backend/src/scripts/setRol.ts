@@ -10,12 +10,16 @@ import { ROLE_IDS } from "../modules/Role/domain/entities/Role";
 
 /**
  * Cambia el rol de un usuario desde la consola, en Firebase y en la base de datos, con la misma
- * lógica que PATCH /users/:userId/role. Sirve para crear el primer superadmin, que después
- * asigna los demás roles desde la API. El usuario debe haberse registrado antes (POST /users).
+ * lógica que PATCH /users/:userId/role. Sirve para emergencias o pruebas; lo normal es que el
+ * superadmin asigne los roles desde su panel. El usuario debe haberse registrado antes
+ * (POST /users).
+ *
+ * No asigna el rol 4 ni cambia al superadmin: existe uno solo y lo crea el backend al arrancar
+ * con SUPERADMIN_EMAIL (shared/config/superadmin.ts, ADR-026).
  *
  * Uso:     npx ts-node --transpile-only src/scripts/setRol.ts <correo> <rolId>
- * Ejemplo: npx ts-node --transpile-only src/scripts/setRol.ts persona@uniempresarial.edu.co 4
- * Roles:   1 userEstandar · 2 vigilante · 3 administrador · 4 superadmin
+ * Ejemplo: npx ts-node --transpile-only src/scripts/setRol.ts persona@uniempresarial.edu.co 2
+ * Roles:   0 pendiente · 1 userEstandar · 2 vigilante · 3 administrador
  */
 async function main() {
   const [email, roleArg] = process.argv.slice(2);

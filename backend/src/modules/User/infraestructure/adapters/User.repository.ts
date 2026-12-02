@@ -29,12 +29,28 @@ export class UserRepository implements IUserRepository{
         if (!entity) return null;
         return this.toDomain(entity);
     }
-    async getAllUsers(): Promise<User[]> {
+    /**
+     * Usuarios activos, del registro más reciente al más antiguo.
+     *
+     * @param roleId Si viene, solo los de ese rol (p. ej. 0 para los pendientes).
+     */
+    async getAllUsers(roleId?: number): Promise<User[]> {
         const entities = await this.dataSource.getRepository(UserEntity).find({
-            where:{ status_user: true }, 
-            relations: { vehicles: true }
+            where: roleId === undefined
+                ? { status_user: true }
+                : { status_user: true, role_id_user: String(roleId) },
+            relations: { vehicles: true },
+            order: { created_at_user: 'DESC' },
         });
         return entities.map((UserEntity)=>this.toDomain(UserEntity));
+    }
+    /** Usuarios de un rol, activos o dados de baja. Sirve para saber si ya hay superadmin. */
+    async findByRole(roleId: number): Promise<User[]> {
+        const entities = await this.dataSource.getRepository(UserEntity).find({
+            where: { role_id_user: String(roleId) },
+            order: { created_at_user: 'ASC' },
+        });
+        return entities.map((entity) => this.toDomain(entity));
     }
     async getAllUserUnactive():Promise<User[]>{
         const entities = await this.dataSource.getRepository(UserEntity).find({
@@ -84,7 +100,8 @@ export class UserRepository implements IUserRepository{
             entity.email_user,
             roleId,
             vehicles,
-            entity.status_user
+            entity.status_user,
+            entity.created_at_user ?? null
         );
     }
     private toEntity(user: User): UserEntity {

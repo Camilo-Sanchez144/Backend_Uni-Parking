@@ -1,6 +1,7 @@
 import { createApp } from "../bootstrap/app";
 import { AppDataSource } from "../shared/config/database";
 import { seedPermissions } from "../shared/config/seedPermission";
+import { ensureSuperadmin } from "../shared/config/superadmin";
 
 async function main() {
   try {
@@ -19,6 +20,16 @@ async function main() {
   } catch (err) {
     console.error("Error ejecutando el seed de permisos:", err);
     process.exit(1);
+  }
+
+  // Después del seed, porque necesita el rol 4. Si falla, el servidor arranca igual: el resto
+  // de la aplicación funciona, y el mensaje dice qué variable del .env revisar (ADR-026).
+  try {
+    const superadmin = await ensureSuperadmin(AppDataSource);
+    const log = superadmin.status === "not-configured" ? console.warn : console.log;
+    log(superadmin.message);
+  } catch (err) {
+    console.error("Superadmin: no se pudo crear.", err instanceof Error ? err.message : err);
   }
 
   const app = createApp();

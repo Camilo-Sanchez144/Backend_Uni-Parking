@@ -4,7 +4,10 @@ export interface IUserRepository{
     addUser(user:User):Promise<User>;
     getUserById(id:string):Promise<User | null>;
     getUserByIdIncludingInactive(id:string):Promise<User | null>;
-    getAllUsers():Promise<User[]>;
+    /** Activos, del más reciente al más antiguo; con `roleId`, solo los de ese rol. */
+    getAllUsers(roleId?: number):Promise<User[]>;
+    /** Todos los de un rol, activos o no. */
+    findByRole(roleId: number):Promise<User[]>;
     getAllUserUnactive():Promise<User[]>;
     restoreUser(id:string):Promise<boolean>;
     deleteUser(id:string):Promise<boolean>;
