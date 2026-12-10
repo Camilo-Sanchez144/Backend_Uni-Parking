@@ -26,5 +26,8 @@
     "noUncheckedSideEffectImports": true,
     "moduleDetection": "force",
     "skipLibCheck": true,
-  }
+  },
+  // Solo se compila src. Sin esto, tsc incluye también vitest.config.mts (fuera de rootDir)
+  // y el build falla con TS6059.
+  "include": ["src"]
 }

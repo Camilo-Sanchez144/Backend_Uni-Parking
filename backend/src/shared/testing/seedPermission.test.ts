@@ -66,9 +66,15 @@ describe("seed: matriz de roles", () => {
     expect(can(ROLE_IDS.USER_ESTANDAR, permission)).toBe(false);
   });
 
-  it("administrador y superadmin tienen todos los permisos, incluido user:change-role", () => {
+  // Desde el panel de superadmin, solo el superadmin cambia roles (SUPERADMIN_ONLY en el seed).
+  it("el superadmin tiene todos los permisos, incluido user:change-role", () => {
     const all = PERMISSIONS.map((p) => p.name_permission);
-    expect([...(ROLE_PERMISSIONS[ROLE_IDS.ADMINISTRADOR] ?? [])].sort()).toEqual([...all].sort());
     expect([...(ROLE_PERMISSIONS[ROLE_IDS.SUPERADMIN] ?? [])].sort()).toEqual([...all].sort());
+  });
+
+  it("el administrador tiene todos los permisos excepto user:change-role", () => {
+    const all = PERMISSIONS.map((p) => p.name_permission).filter((name) => name !== "user:change-role");
+    expect([...(ROLE_PERMISSIONS[ROLE_IDS.ADMINISTRADOR] ?? [])].sort()).toEqual([...all].sort());
+    expect(can(ROLE_IDS.ADMINISTRADOR, "user:change-role")).toBe(false);
   });
 });
