@@ -47,7 +47,7 @@ export class ParkingZoneController{
     getAllParkingZone = async (req: Request, res: Response) => {
         try{
             const record = await this.GetAllParkingZone.execute();
-            res.status(201).json(record);
+            res.status(200).json(record);
         } catch (err) {
             if (err instanceof Error) {
                 res.status(500).json({ error: "Error al registrar el ingreso", details: err.message });

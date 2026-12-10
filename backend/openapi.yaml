@@ -1,0 +1,737 @@
+openapi: 3.0.3
+info:
+  title: Uni Parking API
+  version: 1.0.0
+  description: API de gestión de parqueaderos. Los permisos se validan por rol (claim `rolId` de Firebase).
+servers:
+  - url: http://localhost:3000
+    description: Local
+  - url: https://backend-uni-parking.onrender.com
+    description: Render (producción)
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Vehicles
+  - name: Users
+  - name: Visitors
+  - name: Incidents
+  - name: Parking
+  - name: ParkingZones
+
+paths:
+  /vehicles:
+    get:
+      tags: [Vehicles]
+      summary: Listar los vehículos autorizados
+      description: "Permiso: `vehicle:read`"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Vehicle" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Vehicles]
+      summary: Registrar un vehículo
+      description: "Permiso: `vehicle:create`"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VehicleCreate" }
+            example:
+              plate: aqo86g
+              brand: HERO
+              model: 2022
+              color: azul
+              type: moto
+              owner: Ctj1W2XEcKVNxKt7seae8xvR8fR2
+      responses:
+        "201": { description: Creado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /vehicles/deauthorized:
+    get:
+      tags: [Vehicles]
+      summary: Listar los vehículos sin autorización
+      description: "Permiso: `vehicle:read-deauthorized`"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Vehicle" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /vehicles/{plate}:
+    parameters:
+      - $ref: "#/components/parameters/Plate"
+    get:
+      tags: [Vehicles]
+      summary: Consultar un vehículo por su placa
+      description: "Permiso: `vehicle:read-one`. Solo encuentra vehículos autorizados."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Vehicle" }
+        "404": { description: No encontrado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [Vehicles]
+      summary: Actualizar los datos de un vehículo
+      description: "Permiso: `vehicle:update`. Solo actualiza vehículos autorizados. La placa va en la URL."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VehicleUpdate" }
+            example:
+              brand: HERO
+              model: 2023
+              color: negro
+              type: moto
+      responses:
+        "200": { description: Actualizado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/ServerError" }
+    patch:
+      tags: [Vehicles]
+      summary: Autorizar un vehículo
+      description: "Permiso: `vehicle:authorize`. Solo funciona si el vehículo está sin autorización."
+      responses:
+        "200": { description: Autorizado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/ServerError" }
+    delete:
+      tags: [Vehicles]
+      summary: Quitar la autorización de un vehículo
+      description: "Permiso: `vehicle:deauthorize`. Solo funciona si el vehículo está autorizado."
+      responses:
+        "200": { description: Desautorizado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /users:
+    get:
+      tags: [Users]
+      summary: Listar los usuarios activos
+      description: "Permiso: `user:read`"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Users]
+      summary: Registrar un usuario
+      description: Exige token válido de Firebase pero no rol (se le asigna `userEstandar`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UserCreate" }
+            example:
+              name: Andre
+              email: test@gmail.com
+      responses:
+        "201": { description: Creado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /users/unactive:
+    get:
+      tags: [Users]
+      summary: Listar los usuarios dados de baja
+      description: "Permiso: `user:read-inactive`"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /users/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [Users]
+      summary: Consultar un usuario con sus vehículos
+      description: "Permiso: `user:read-one`. Solo usuarios activos."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "404": { description: No encontrado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [Users]
+      summary: Reactivar un usuario dado de baja
+      description: "Permiso: `user:restore`"
+      responses:
+        "200": { description: Reactivado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/ServerError" }
+    delete:
+      tags: [Users]
+      summary: Dar de baja un usuario
+      description: "Permiso: `user:deactivate`"
+      responses:
+        "200": { description: Dado de baja }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /users/{userId}/role:
+    patch:
+      tags: [Users]
+      summary: Cambiar el rol de un usuario
+      description: >
+        Permiso: `user:change-role`. Actualiza Firebase y la base de datos.
+        Un administrador solo puede asignar userEstandar y vigilante.
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rolId]
+              properties:
+                rolId: { type: integer, example: 2 }   # confirmar el nombre del campo en el controller
+      responses:
+        "200": { description: Rol actualizado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /visitors:
+    get:
+      tags: [Visitors]
+      summary: Listar los visitantes
+      description: "Permiso: `visitor:read`"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Visitor" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Visitors]
+      summary: Registrar un visitante
+      description: Ruta pública, el visitante llena el formulario sin cuenta.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VisitorCreate" }
+            example:
+              first_name: Carlos
+              last_name: Gomez
+              document_type: CC
+              document_number: "1023456789"
+              reason: Visita académica
+              vehicle:
+                plate: ABC123
+                brand: Toyota
+                model: 2022
+                color: Rojo
+                type: Automovil
+      responses:
+        "201": { description: Creado }
+
+  /visitors/{id}:
+    get:
+      tags: [Visitors]
+      summary: Consultar un visitante por el id de su QR
+      description: "Permiso: `visitor:read-one`"
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Visitor" }
+        "404": { description: No encontrado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /visitors/{id}/exit:
+    patch:
+      tags: [Visitors]
+      summary: Marcar la salida de un visitante
+      description: "Permiso: `visitor:exit` (ruta anterior al módulo Parking)"
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /incidents:
+    get:
+      tags: [Incidents]
+      summary: Listar las incidencias
+      description: "Permiso: `incident:read`"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Incident" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Incidents]
+      summary: Reportar una incidencia
+      description: "Permiso: `incident:create`"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IncidentCreate" }
+            example:
+              fecha_hora: "2026-09-26T10:30:00.000Z"
+              tipo: Acceso no autorizado
+              descripcion: Se detectó un intento de acceso no autorizado al parqueadero.
+              estado: Pendiente
+              id_usuario: Ctj1W2XEcKVNxKt7seae8xvR8fR2
+      responses:
+        "201": { description: Creada }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /incidents/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IncidentId"
+    get:
+      tags: [Incidents]
+      summary: Consultar una incidencia
+      description: "Permiso: `incident:read-one`"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Incident" }
+        "404": { description: No encontrada }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [Incidents]
+      summary: Actualizar una incidencia
+      description: "Permiso: `incident:update`"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IncidentUpdate" }
+            example:
+              tipo: Acceso no autorizado
+              descripcion: Se identificó al responsable y se notificó a seguridad.
+              estado: Resuelta
+      responses:
+        "200": { description: Actualizada }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/ServerError" }
+    delete:
+      tags: [Incidents]
+      summary: Eliminar una incidencia
+      description: "Permiso: `incident:delete`"
+      responses:
+        "200": { description: Eliminada }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /parking/records/open:
+    get:
+      tags: [Parking]
+      summary: Ver quién está dentro (registros sin salida)
+      description: "Permiso: `access-record:read-open`"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AccessRecord" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /parking/historical/{plate}:
+    get:
+      tags: [Parking]
+      summary: Ingresos y salidas de una placa
+      description: "Permiso: `access-record:historical`"
+      parameters:
+        - $ref: "#/components/parameters/Plate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AccessRecord" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /parking/status/{plate}:
+    get:
+      tags: [Parking]
+      summary: Consultar si un vehículo está dentro
+      description: "Permiso: `vehicle:status`"
+      parameters:
+        - $ref: "#/components/parameters/Plate"
+      responses:
+        "200": { description: OK }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /parking/entry/{plate}:
+    post:
+      tags: [Parking]
+      summary: Registrar el ingreso de un vehículo de la comunidad
+      description: "Permiso: `access-record:entry`. No lleva body."
+      parameters:
+        - $ref: "#/components/parameters/Plate"
+      responses:
+        "201": { description: Registrado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /parking/exit/{plate}:
+    patch:
+      tags: [Parking]
+      summary: Registrar la salida de un vehículo de la comunidad
+      description: "Permiso: `access-record:exit`. No lleva body."
+      parameters:
+        - $ref: "#/components/parameters/Plate"
+      responses:
+        "200": { description: Registrado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /parkingZone:
+    get:
+      tags: [ParkingZones]
+      summary: Zonas de parqueo y sus puestos libres
+      description: "Permiso: `parking-zone:read`"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ParkingZone" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [ParkingZones]
+      summary: Crear zonas de parqueo
+      description: "Permiso: `parking-zone:create`"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ParkingZoneCreate" }
+            example:
+              vehicleType: Carro
+              totalCapacity: 20
+              availableSpaces: 20
+      responses:
+        "201": { description: Creada }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  # El GET recibe el tipo de vehículo y el PATCH el id numérico de la zona.
+  # Comparten ruta porque OpenAPI no admite dos rutas equivalentes con distinto nombre de parámetro.
+  /parkingZone/{param}:
+    get:
+      tags: [ParkingZones]
+      summary: Zona de un tipo de vehículo
+      description: "Permiso: `parking-zone:read-by-type`"
+      parameters:
+        - name: param
+          in: path
+          required: true
+          description: Tipo de vehículo de la zona
+          schema: { type: string, example: Carro }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ParkingZone" }
+        "404": { description: No encontrada }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    patch:
+      tags: [ParkingZones]
+      summary: Actualizar los puestos libres de una zona
+      description: "Permiso: `parking-zone:update`. Solo se actualiza `availableSpaces`."
+      parameters:
+        - name: param
+          in: path
+          required: true
+          description: Id numérico de la zona
+          schema: { type: integer, example: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ParkingZoneUpdate" }
+            example:
+              availableSpaces: 15
+      responses:
+        "200": { description: Actualizada }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Firebase ID token
+  parameters:
+    Plate:
+      name: plate
+      in: path
+      required: true
+      schema: { type: string }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      description: UID de Firebase
+      schema: { type: string }
+    VisitorId:
+      name: visitorId
+      in: path
+      required: true
+      schema: { type: integer, example: 7 }
+    Id:
+      name: id
+      in: path
+      required: true
+      description: Id numérico del visitante
+      schema: { type: integer, example: 7 }
+    IncidentId:
+      name: id
+      in: path
+      required: true
+      description: Id de la incidencia
+      schema: { type: string }
+  responses:
+    Unauthorized:
+      description: Token inválido o expirado
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Sin rol asignado o sin permiso
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ServerError:
+      description: Error interno (hoy también cubre los "no encontrado" de estas rutas)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example:
+            error: Error interno del servidor
+            details: No se encontró el vehículo para desautorizar
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: { type: string, example: No autorizado }
+        details: { type: string }
+
+    VehicleData:
+      type: object
+      required: [plate, brand, model, color, type]
+      properties:
+        plate: { type: string, example: ABC123 }
+        brand: { type: string, example: HERO }
+        model: { type: integer, example: 2022 }
+        color: { type: string, example: azul }
+        type: { type: string, example: moto }
+    VehicleCreate:
+      allOf:
+        - $ref: "#/components/schemas/VehicleData"
+        - type: object
+          required: [owner]
+          properties:
+            owner:
+              type: string
+              description: UID de Firebase del dueño
+              example: Ctj1W2XEcKVNxKt7seae8xvR8fR2
+    VehicleUpdate:
+      type: object
+      properties:
+        brand: { type: string, example: HERO }
+        model: { type: integer, example: 2023 }
+        color: { type: string, example: negro }
+        type: { type: string, example: moto }
+    Vehicle:
+      type: object
+      properties:
+        plate: { type: string, example: aqo86g }
+        brand: { type: string }
+        model: { type: integer }
+        color: { type: string }
+        type: { type: string }
+        is_authorized: { type: boolean }
+        id_owner: { type: string }
+
+    UserCreate:
+      type: object
+      required: [name, email]
+      properties:
+        name: { type: string, example: Camilo }
+        email: { type: string, format: email, example: camilos0704@gmail.com }
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        roleId: { type: integer }
+        status_user: { type: boolean }
+        vehicles:
+          type: array
+          items: { $ref: "#/components/schemas/Vehicle" }
+
+    VisitorCreate:
+      type: object
+      required: [first_name, last_name, document_type, document_number, reason]
+      properties:
+        first_name: { type: string, example: Carlos }
+        last_name: { type: string, example: Gomez }
+        document_type: { type: string, example: CC }
+        document_number: { type: string, example: "1023456789" }
+        reason: { type: string, example: Visita académica }
+        vehicle:
+          $ref: "#/components/schemas/VehicleData"
+    Visitor:
+      type: object
+      description: En la respuesta, los datos del vehículo vienen planos (no anidados en `vehicle`).
+      properties:
+        id: { type: integer, example: 7 }
+        first_name: { type: string }
+        last_name: { type: string }
+        document_type: { type: string }
+        document_number: { type: string }
+        reason: { type: string }
+        plate_vehicle_visitor: { type: string, nullable: true }
+        brand_vehicle: { type: string, nullable: true }
+        model_vehicle: { type: integer, nullable: true }
+        color_vehicle: { type: string, nullable: true }
+        type_vehicle: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    IncidentCreate:
+      type: object
+      required: [fecha_hora, tipo, descripcion, estado, id_usuario]
+      properties:
+        fecha_hora: { type: string, format: date-time, example: "2026-09-26T10:30:00.000Z" }
+        tipo: { type: string, example: Acceso no autorizado }
+        descripcion: { type: string, example: Se detectó un intento de acceso no autorizado al parqueadero. }
+        estado: { type: string, example: Pendiente }
+        id_usuario:
+          type: string
+          description: UID de Firebase de quien reporta
+          example: Ctj1W2XEcKVNxKt7seae8xvR8fR2
+    IncidentUpdate:
+      type: object
+      properties:
+        fecha_hora: { type: string, format: date-time, example: "2026-09-26T10:30:00.000Z" }
+        tipo: { type: string, example: Acceso no autorizado }
+        descripcion: { type: string, example: Se identificó al responsable y se notificó a seguridad. }
+        estado: { type: string, example: Resuelta }
+    Incident:
+      type: object
+      properties:
+        id_incidencia: { type: string }
+        fecha_hora: { type: string, format: date-time }
+        tipo: { type: string }
+        descripcion: { type: string }
+        estado: { type: string }
+        owner: { $ref: "#/components/schemas/User" }
+
+    ParkingZoneCreate:
+      type: object
+      required: [vehicleType, totalCapacity, availableSpaces]
+      properties:
+        vehicleType: { type: string, example: Carro }
+        totalCapacity: { type: integer, minimum: 0, example: 20 }
+        availableSpaces:
+          type: integer
+          minimum: 0
+          description: Puestos libres al crear la zona (normalmente igual a totalCapacity)
+          example: 20
+    ParkingZoneUpdate:
+      type: object
+      required: [availableSpaces]
+      properties:
+        availableSpaces: { type: integer, minimum: 0, example: 15 }
+    ParkingZone:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        vehicleType: { type: string, example: Carro }
+        totalCapacity: { type: integer, example: 20 }
+        availableSpaces: { type: integer, example: 20 }
+
+    AccessRecord:
+      type: object
+      properties:
+        id: { type: integer, example: 1 }
+        plate: { type: string, nullable: true, example: aqo86g }
+        visitorId: { type: integer, nullable: true }
+        zoneType: { type: string, example: Carro }
+        entryDateTime: { type: string, format: date-time }
+        exitDateTime: { type: string, format: date-time, nullable: true }

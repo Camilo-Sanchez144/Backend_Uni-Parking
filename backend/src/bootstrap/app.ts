@@ -6,7 +6,8 @@ import incidentRoutes from '../modules/Incidents/infraestructure/routes/Incident
 import AccessRecord from '../modules/Parking/infraestructure/routes/AccessRecord.routes'
 import parkingZoneRoutes from '../modules/Parking/infraestructure/routes/ParkingZone.routes'
 import { AppDataSource } from "../shared/config/database";
-
+import swaggerUi from "swagger-ui-express";
+import { swaggerSpec } from "../shared/config/swagger";
 export function createApp() {
   const app = express();
   const cors = require('cors');
@@ -22,6 +23,7 @@ export function createApp() {
     await AppDataSource.query('SELECT 1');
     res.send('ok');
   });
+  app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
   
   return app;
 }
